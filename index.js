@@ -53,12 +53,12 @@ async function iniciarServidor() {
         
         let filtroCajeroAlquileres = '';
         if (id_empleado && id_empleado !== 'TODOS') {
-          filtroCajeroAlquileres = ` AND (a.ID_Usuario = ${id_empleado} OR a.ID_Usuario_Recibe = ${id_empleado}) `;
+          filtroCajeroAlquileres = ` AND (a.ID_Usuario = ${id_empleado} OR a.ID_Usuario_Recepcion = ${id_empleado}) `;
         }
         
         let filtroCajeroAlquileresRecibe = '';
         if (id_empleado && id_empleado !== 'TODOS') {
-          filtroCajeroAlquileresRecibe = ` AND a.ID_Usuario_Recibe = ${id_empleado}`;
+          filtroCajeroAlquileresRecibe = ` AND a.ID_Usuario_Recepcion = ${id_empleado}`;
         }
         
         let filtroCajeroRecargas = '';
@@ -92,7 +92,7 @@ async function iniciarServidor() {
                  a.Monto_Garantia as "GARANTIA"
           FROM Alquileres a
           LEFT JOIN Usuarios u1 ON a.ID_Usuario = u1.ID_Usuario
-          LEFT JOIN Usuarios u2 ON a.ID_Usuario_Recibe = u2.ID_Usuario
+          LEFT JOIN Usuarios u2 ON a.ID_Usuario_Recepcion = u2.ID_Usuario
           LEFT JOIN Clientes c ON a.ID_Cliente = c.ID_Cliente
           LEFT JOIN Productos p ON a.ID_Producto = p.ID_Producto
           WHERE ${fechaFiltro.replace(/Fecha/g, 'a.Fecha_Salida')} 
@@ -112,7 +112,7 @@ async function iniciarServidor() {
                  a.Monto_Garantia as "GARANTIA"
           FROM Alquileres a
           LEFT JOIN Usuarios u1 ON a.ID_Usuario = u1.ID_Usuario
-          LEFT JOIN Usuarios u2 ON a.ID_Usuario_Recibe = u2.ID_Usuario
+          LEFT JOIN Usuarios u2 ON a.ID_Usuario_Recepcion = u2.ID_Usuario
           LEFT JOIN Clientes c ON a.ID_Cliente = c.ID_Cliente
           LEFT JOIN Productos p ON a.ID_Producto = p.ID_Producto
           WHERE ${fechaFiltro.replace(/Fecha/g, 'a.Fecha_Devolucion_Real')} 
@@ -389,7 +389,7 @@ app.post('/api/recargas', async (req, res) => {
   try {
     await client.query(`SET search_path TO ${SCHEMA}`);
     await client.query('BEGIN');
-    const serviceRes = await client.query('SELECT COALESCE(MAX(Nro_Servicio), 0) + 1 AS next FROM Recargas');
+    const serviceRes = await client.query('SELECT COALESCE(MAX(nro_servicio::int), 0) + 1 AS next FROM Recargas');
     const nroServicio = serviceRes.rows[0].next;
 
     if (cliente_ci && cliente_ci.trim() !== '') {
@@ -427,7 +427,7 @@ app.post('/api/ventas', async (req, res) => {
   try {
     await client.query(`SET search_path TO ${SCHEMA}`);
     await client.query('BEGIN');
-    const serviceRes = await client.query('SELECT COALESCE(MAX(nro_servicio), 0) + 1 AS next FROM Ventas');
+    const serviceRes = await client.query('SELECT COALESCE(MAX(nro_servicio::int), 0) + 1 AS next FROM Ventas');
     const nroServicio = serviceRes.rows[0].next;
 
     if (cliente_ci && cliente_ci.trim() !== '') {
@@ -458,7 +458,7 @@ app.post('/api/alquileres', async (req, res) => {
   try {
     await client.query(`SET search_path TO ${SCHEMA}`);
     await client.query('BEGIN');
-    const serviceRes = await client.query('SELECT COALESCE(MAX(nro_servicio), 0) + 1 AS next FROM Alquileres');
+    const serviceRes = await client.query('SELECT COALESCE(MAX(nro_servicio::int), 0) + 1 AS next FROM Alquileres');
     const nroServicio = serviceRes.rows[0].next;
 
     let idCliente;
@@ -487,7 +487,7 @@ app.post('/api/alquileres/devolver', async (req, res) => {
   try {
     await client.query(`SET search_path TO ${SCHEMA}`);
     await client.query('BEGIN');
-    await client.query(`UPDATE Alquileres SET Estado_Alquiler = 'DEVUELTO', Fecha_Devolucion_Real = CURRENT_TIMESTAMP, ID_Usuario_Recibe = $1 WHERE ID_Alquiler = $2`, [id_usuario, id_alquiler]);
+    await client.query(`UPDATE Alquileres SET Estado_Alquiler = 'DEVUELTO', Fecha_Devolucion_Real = CURRENT_TIMESTAMP, ID_Usuario_Recepcion = $1 WHERE ID_Alquiler = $2`, [id_usuario, id_alquiler]);
     await client.query(`UPDATE Productos SET Stock_Disponible = Stock_Disponible + 1 WHERE ID_Producto = $1`, [id_producto]);
     await client.query('COMMIT');
     res.json({ exito: true });
@@ -556,7 +556,7 @@ app.get('/api/dashboard', async (req, res) => {
 
     const ventas = await pool.query(`SELECT COALESCE(SUM(Total_Venta), 0) AS total FROM Ventas WHERE ID_Usuario = $1 AND Fecha_Venta >= $2`, [idUsuario, fechaApertura]);
     const recargas = await pool.query(`SELECT COALESCE(SUM(Costo + Costo_Transporte), 0) AS total FROM Recargas WHERE ID_Usuario = $1 AND Fecha_Recarga >= $2`, [idUsuario, fechaApertura]);
-    const alquileres = await pool.query(`SELECT COALESCE(SUM(GREATEST(Fecha_Devolucion_Real::date - Fecha_Salida::date, 1) * Costo_Por_Dia), 0) AS total FROM Alquileres WHERE ID_Usuario_Recibe = $1 AND Estado_Alquiler = 'DEVUELTO' AND Fecha_Devolucion_Real >= $2`, [idUsuario, fechaApertura]);
+    const alquileres = await pool.query(`SELECT COALESCE(SUM(GREATEST(Fecha_Devolucion_Real::date - Fecha_Salida::date, 1) * Costo_Por_Dia), 0) AS total FROM Alquileres WHERE ID_Usuario_Recepcion = $1 AND Estado_Alquiler = 'DEVUELTO' AND Fecha_Devolucion_Real >= $2`, [idUsuario, fechaApertura]);
 
     const totalCajaHoy = parseFloat(ventas.rows[0].total) + parseFloat(recargas.rows[0].total) + parseFloat(alquileres.rows[0].total);
     
